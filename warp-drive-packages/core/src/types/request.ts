@@ -80,6 +80,13 @@ export interface CacheOptions {
   types?: string[];
 
   /**
+   * If true, and the request is successful, any cached data for the given types
+   * will be invalidated.
+   *
+   */
+  invalidateOnSuccess?: boolean;
+
+  /**
    * If true, the request will never be handled by the cache-manager and thus
    * will never resolve from cache nor update the cache.
    *

@@ -646,15 +646,25 @@ export class DefaultCachePolicy implements CachePolicy {
     cacheKey: RequestKey | null,
     store: Store
   ): void {
+    const cacheOptions = Object.assign({}, request.cacheOptions ?? {});
+
+    cacheOptions.types ??= [];
+
     // if this is a successful createRecord request, invalidate the cacheKey for the type
+    // TODO: This should probably be configured via a builder
     if (request.op === 'createRecord') {
+      const types = request.records?.map((r) => r.type) ?? [];
+
+      cacheOptions.invalidateOnSuccess = true;
+      cacheOptions.types = [...cacheOptions.types, ...types];
+    }
+
+    // if this request is configured to invalidate on success, invalidate the
+    // cache keys for the given types
+    if (cacheOptions.invalidateOnSuccess) {
       const statusNumber = response?.status ?? 0;
       if (statusNumber >= 200 && statusNumber < 400) {
-        const types = new Set(request.records?.map((r) => r.type));
-        const additionalTypes = request.cacheOptions?.types;
-        additionalTypes?.forEach((type) => {
-          types.add(type);
-        });
+        const types = new Set(cacheOptions.types);
 
         types.forEach((type) => {
           this.invalidateRequestsForType(type, store);
@@ -663,10 +673,12 @@ export class DefaultCachePolicy implements CachePolicy {
 
       // add this document's cacheKey to a map for all associated types
       // it is recommended to only use this for queries
-    } else if (cacheKey && request.cacheOptions?.types?.length) {
+    } else if (cacheKey && cacheOptions.types.length) {
       const storeCache = this._getStore(store);
-      request.cacheOptions?.types.forEach((type) => {
+
+      cacheOptions.types.forEach((type) => {
         const set = storeCache.types.get(type);
+
         if (set) {
           set.add(cacheKey);
           storeCache.invalidated.delete(cacheKey);
